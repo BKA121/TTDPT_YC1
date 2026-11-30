@@ -1,0 +1,27 @@
+<h2>2. Giải mã và đánh giá độ tổn hao</h2>
+
+<div class="actions">
+  <label>Thực nghiệm
+    <select id="eval-experiment">
+      <option value="">Chưa có kết quả mã hóa</option>
+    </select>
+  </label>
+  <button type="button" id="eval-run" class="primary" disabled>Đánh giá</button>
+</div>
+
+<div class="video-pair">
+  <figure>
+    <video id="eval-reference" controls muted preload="metadata"></video>
+    <figcaption>Video gốc (tham chiếu)</figcaption>
+  </figure>
+  <figure>
+    <video id="eval-decoded" controls muted preload="metadata"></video>
+    <figcaption>Video tái tạo (MPEG-1)</figcaption>
+  </figure>
+</div>
+
+<dl class="metrics">
+  <div><dt>PSNR (dB)</dt><dd id="eval-psnr">–</dd></div>
+  <div><dt>SSIM</dt><dd id="eval-ssim">–</dd></div>
+</dl>
+<p id="eval-status" class="status" role="status"></p>

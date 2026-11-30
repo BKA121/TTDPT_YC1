@@ -1,0 +1,18 @@
+/* TV1 */
+#section-encoding .dropzone {
+  display: block;
+  padding: 2rem;
+  border: 2px dashed var(--border);
+  border-radius: 8px;
+  text-align: center;
+  cursor: pointer;
+}
+#section-encoding .dropzone.dragover { border-color: var(--accent); }
+
+#section-encoding .form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: .75rem;
+}
+#section-encoding .form-grid label { display: flex; flex-direction: column; }
+#section-encoding .form-grid .actions { grid-column: 1 / -1; margin: 0; }

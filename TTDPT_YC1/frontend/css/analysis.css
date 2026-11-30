@@ -1,0 +1,11 @@
+/* TV3 */
+#section-analysis table { display: block; overflow-x: auto; }
+#section-analysis .chart-placeholder {
+  padding: 3rem;
+  margin-bottom: .75rem;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  text-align: center;
+}
+#section-analysis textarea { display: block; width: 100%; margin: .5rem 0; font-family: monospace; }

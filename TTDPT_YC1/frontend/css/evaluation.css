@@ -1,0 +1,11 @@
+/* TV2 */
+#section-evaluation .video-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1rem;
+}
+#section-evaluation figure { margin: 0; text-align: center; }
+#section-evaluation video { width: 100%; aspect-ratio: 16 / 9; background: #000; }
+#section-evaluation .metrics { display: flex; gap: 2rem; }
+#section-evaluation .metrics dt { color: var(--muted); }
+#section-evaluation .metrics dd { margin: 0; font-size: 1.5rem; }

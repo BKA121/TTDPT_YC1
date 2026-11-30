@@ -1,0 +1,20 @@
+# Môi trường ảo, cache, cấu hình cá nhân
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+.vscode/
+.idea/
+
+# Video phát sinh (giữ .gitkeep; video mẫu nhỏ trong data/samples/ vẫn được commit)
+data/raw/*
+data/reference/*
+data/encoded/*
+data/preview/*
+
+# Database và CSV kết quả
+results/*
+
+!**/.gitkeep

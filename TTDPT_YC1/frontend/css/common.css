@@ -1,0 +1,51 @@
+/* CSS dùng chung – sửa cần thống nhất cả nhóm. */
+:root {
+  --bg: #f4f5f7;
+  --panel: #fff;
+  --text: #1f2328;
+  --muted: #656d76;
+  --border: #d0d7de;
+  --accent: #0969da;
+  --error: #cf222e;
+  --warning: #9a6700;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, "Segoe UI", sans-serif;
+  line-height: 1.5;
+}
+
+.app-header { padding: 1rem 2rem; background: var(--panel); border-bottom: 1px solid var(--border); }
+.app-header h1 { margin: 0 0 .25rem; font-size: 1.4rem; }
+.app-header nav a { margin-right: 1rem; color: var(--accent); }
+
+main { max-width: 1100px; margin: 0 auto; padding: 1rem; }
+
+.panel {
+  margin-bottom: 1rem;
+  padding: 1.25rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.panel h2 { margin-top: 0; font-size: 1.15rem; }
+
+input, select, button, textarea { font: inherit; padding: .35rem .6rem; border: 1px solid var(--border); border-radius: 6px; }
+button { cursor: pointer; background: var(--bg); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin: .75rem 0; }
+
+table { width: 100%; margin: .75rem 0; border-collapse: collapse; }
+th, td { padding: .4rem .6rem; border-bottom: 1px solid var(--border); text-align: left; }
+
+.muted { color: var(--muted); }
+.status { min-height: 1.5em; margin-bottom: 0; }
+.status[data-type="error"] { color: var(--error); }
+.status[data-type="warning"] { color: var(--warning); }

@@ -1,0 +1,33 @@
+<h2>3. Tổng hợp, phân tích và báo cáo</h2>
+
+<form id="ana-filter" class="actions">
+  <label>Mã video <input name="video_id" type="text" placeholder="Tất cả"></label>
+  <label>Chế độ
+    <select name="rate_control">
+      <option value="">Tất cả</option>
+      <option value="qscale">Qscale</option>
+      <option value="bitrate">Bitrate</option>
+    </select>
+  </label>
+  <button type="submit">Tải dữ liệu</button>
+  <button type="button" id="ana-export">Xuất CSV</button>
+</form>
+
+<table>
+  <thead>
+    <tr>
+      <th>Thực nghiệm</th><th>Video</th><th>Chế độ</th><th>Tỷ số nén</th>
+      <th>Tiết kiệm (%)</th><th>Bitrate (kbit/s)</th><th>PSNR (dB)</th><th>SSIM</th>
+    </tr>
+  </thead>
+  <tbody id="ana-rows"></tbody>
+</table>
+
+<div id="ana-chart" class="chart-placeholder">Biểu đồ tương tác (TV3 cài đặt)</div>
+
+<details>
+  <summary>Nhập kết quả thủ công</summary>
+  <textarea id="ana-import-text" rows="8" placeholder='{"encoding": {...}, "evaluation": {...}}'></textarea>
+  <button type="button" id="ana-import">Nhập</button>
+</details>
+<p id="ana-status" class="status" role="status"></p>
