@@ -1,18 +1,61 @@
-/* TV1 */
+/* TV1: style riêng cho khu vực nhập video và cấu hình mã hóa MPEG-1 */
+
 #section-encoding .dropzone {
-  display: block;
-  padding: 2rem;
-  border: 2px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 110px;
+  padding: 1.25rem;
+  border: 2px dashed rgba(127, 127, 127, 0.55);
   border-radius: 8px;
+  background: rgba(127, 127, 127, 0.05);
+  cursor: pointer;
   text-align: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+#section-encoding .dropzone:hover,
+#section-encoding .dropzone.dragover {
+  border-color: currentColor;
+  background: rgba(127, 127, 127, 0.12);
+}
+
+#section-encoding .dropzone-title {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+#section-encoding .dropzone-sub {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+#section-encoding .source-card {
+  padding: 0.65rem 0.9rem;
+  margin: 0.75rem 0 1rem;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.08);
+  border-left: 3px solid currentColor;
+  font-size: 0.92rem;
+}
+
+#section-encoding .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+#section-encoding .enc-table td:nth-child(3),
+#section-encoding .enc-table td:nth-child(4),
+#section-encoding .enc-table td:nth-child(5) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#section-encoding .btn-remove {
+  padding: 0.15rem 0.5rem;
   cursor: pointer;
 }
-#section-encoding .dropzone.dragover { border-color: var(--accent); }
-
-#section-encoding .form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: .75rem;
-}
-#section-encoding .form-grid label { display: flex; flex-direction: column; }
-#section-encoding .form-grid .actions { grid-column: 1 / -1; margin: 0; }
