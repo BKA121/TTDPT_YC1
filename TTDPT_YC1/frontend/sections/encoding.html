@@ -1,10 +1,12 @@
 <h2>1. Nhập video và mã hóa MPEG-1</h2>
 
-<label id="enc-dropzone" class="dropzone">
-  <span>Kéo thả video vào đây hoặc bấm để chọn</span>
+<label id="enc-dropzone" class="dropzone" for="enc-file">
+  <span class="dropzone-title">Nhập video vào đây</span>
+  <span class="dropzone-sub">Bấm vào khung này hoặc kéo thả file video (.mp4, .avi, .mov, .mkv, .y4m)</span>
   <input id="enc-file" type="file" accept="video/*,.y4m" hidden>
 </label>
-<p id="enc-source" class="muted">Chưa có video nguồn.</p>
+
+<div id="enc-source" class="source-card muted">Chưa có video nguồn.</div>
 
 <form id="enc-form" class="form-grid">
   <label>GOP size <input name="gop_size" type="number" min="1" max="600" value="12" required></label>
@@ -18,20 +20,33 @@
   </label>
   <label>Điều khiển tốc độ
     <select name="rate_control">
-      <option value="qscale">Qscale</option>
-      <option value="bitrate">Bitrate mục tiêu</option>
+      <option value="qscale">Qscale (VBR)</option>
+      <option value="bitrate">Bitrate mục tiêu (kbit/s)</option>
     </select>
   </label>
-  <label>Qscale <input name="qscale" type="number" min="1" max="31" value="5" required></label>
+  <label>Qscale (1–31) <input name="qscale" type="number" min="1" max="31" value="5" required></label>
   <label>Bitrate (kbit/s) <input name="bitrate_kbps" type="number" min="1" value="1500" required disabled></label>
   <div class="actions">
     <button type="submit">Thêm kịch bản</button>
+    <button type="button" id="enc-load-presets">Nạp bộ mẫu (7 cấu hình)</button>
+    <button type="button" id="enc-clear">Xóa danh sách</button>
     <button type="button" id="enc-run" class="primary">Chạy mã hóa</button>
+    <button type="button" id="enc-run-all">Chạy toàn bộ luồng</button>
   </div>
 </form>
 
-<table>
-  <thead><tr><th>#</th><th>Cấu hình</th><th>Trạng thái</th></tr></thead>
+<table class="enc-table">
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Cấu hình</th>
+      <th>Tham chiếu / Sau nén</th>
+      <th>Tỷ số nén (CR)</th>
+      <th>Thời gian</th>
+      <th>Trạng thái</th>
+      <th></th>
+    </tr>
+  </thead>
   <tbody id="enc-scenarios"></tbody>
 </table>
 <p id="enc-status" class="status" role="status"></p>
