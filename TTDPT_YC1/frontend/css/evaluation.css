@@ -5,7 +5,8 @@
   gap: 1rem;
 }
 #section-evaluation figure { margin: 0; text-align: center; }
-#section-evaluation video { width: 100%; aspect-ratio: 16 / 9; background: #000; }
+#section-evaluation video { width: 100%; aspect-ratio: 16 / 9; max-height: 70vh; background: #000; }
+#section-evaluation select { max-width: min(28rem, 80vw); }
 #section-evaluation .metrics { display: flex; gap: 2rem; }
 #section-evaluation .metrics dt { color: var(--muted); }
 #section-evaluation .metrics dd { margin: 0; font-size: 1.5rem; }
