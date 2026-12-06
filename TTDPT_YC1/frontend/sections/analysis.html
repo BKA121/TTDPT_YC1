@@ -9,21 +9,35 @@
       <option value="bitrate">Bitrate</option>
     </select>
   </label>
-  <button type="submit">Tải dữ liệu</button>
+  <button type="submit" class="primary">Tải dữ liệu</button>
   <button type="button" id="ana-export">Xuất CSV</button>
 </form>
 
 <table>
   <thead>
     <tr>
-      <th>Thực nghiệm</th><th>Video</th><th>Chế độ</th><th>Tỷ số nén</th>
-      <th>Tiết kiệm (%)</th><th>Bitrate (kbit/s)</th><th>PSNR (dB)</th><th>SSIM</th>
+      <th>Thực nghiệm</th><th>Video</th><th>Chế độ</th><th>GOP</th><th>B</th><th>MBD</th>
+      <th>Qscale / Bitrate</th><th>Tỷ số nén</th><th>Tiết kiệm (%)</th>
+      <th>Bitrate thực (kbit/s)</th><th>PSNR (dB)</th><th>SSIM</th>
     </tr>
   </thead>
   <tbody id="ana-rows"></tbody>
 </table>
 
-<div id="ana-chart" class="chart-placeholder">Biểu đồ tương tác (TV3 cài đặt)</div>
+<h3>Biểu đồ phân tích</h3>
+<div class="actions">
+  <label>Nhóm so sánh <select id="ana-group"></select></label>
+  <label>Trục X
+    <select id="ana-xaxis">
+      <option value="control">Qscale / Bitrate</option>
+      <option value="gop_size">GOP</option>
+      <option value="b_frames">Số B-frame</option>
+      <option value="mbd">MB decision</option>
+    </select>
+  </label>
+</div>
+<p id="ana-balanced" class="muted"></p>
+<div id="ana-charts" class="chart-grid"></div>
 
 <details>
   <summary>Nhập kết quả thủ công</summary>
