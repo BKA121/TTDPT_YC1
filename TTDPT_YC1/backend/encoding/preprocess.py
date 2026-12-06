@@ -8,6 +8,14 @@ from typing import Any
 
 from backend.config import FFMPEG_BIN, FFPROBE_BIN, REFERENCE_DIR
 
+# Các tốc độ khung hình mà chuẩn MPEG-1 cho phép.
+MPEG1_FRAME_RATES = ("24000/1001", "24", "25", "30000/1001", "30", "50", "60000/1001", "60")
+
+
+def nearest_mpeg1_frame_rate(fps: float) -> str:
+    """Chọn tốc độ khung hình MPEG-1 gần nhất với fps của video nguồn."""
+    return min(MPEG1_FRAME_RATES, key=lambda rate: abs(float(Fraction(rate)) - fps))
+
 
 def _parse_fps(rate_str: str | None) -> float:
     if not rate_str or rate_str == "0/0":
@@ -75,6 +83,13 @@ def build_reference(video_path: Path, experiment_id: str) -> Path:
     REFERENCE_DIR.mkdir(parents=True, exist_ok=True)
     reference_path = REFERENCE_DIR / f"{experiment_id}.y4m"
 
+    source_fps = probe_video(video_path)["fps"]
+    if not source_fps:
+        raise ValueError("Không xác định được tốc độ khung hình của video nguồn.")
+    # Đổi fps ngay ở video tham chiếu. Nếu để lúc mã hóa FFmpeg mới đổi, file MPEG-1 sẽ có
+    # số khung khác video tham chiếu và không so được từng khung.
+    frame_rate = nearest_mpeg1_frame_rate(source_fps)
+
     # Chuẩn hóa về yuv420p và đảm bảo kích thước chẵn chia hết cho 16 (macroblock chuẩn MPEG-1)
     cmd = [
         FFMPEG_BIN,
@@ -83,7 +98,7 @@ def build_reference(video_path: Path, experiment_id: str) -> Path:
         str(video_path),
         "-an",
         "-vf",
-        "scale=trunc(iw/16)*16:trunc(ih/16)*16",
+        f"fps={frame_rate},scale=trunc(iw/16)*16:trunc(ih/16)*16",
         "-pix_fmt",
         "yuv420p",
         "-f",

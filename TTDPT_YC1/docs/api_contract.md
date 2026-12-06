@@ -18,6 +18,8 @@
 | `POST /api/upload` | multipart, trường `file` | `UploadResponse` | TV1 |
 | `POST /api/encode` | `EncodeRequest` | `EncodingResult` | TV1 |
 | `POST /api/evaluate` | `EncodingResult` | `EvaluationResult` (đường dẫn là URL media) | TV2 |
+| `GET /api/evaluate/pairs` | – | danh sách `{experiment_id, reference_path, encoded_path}` | TV2 |
+| `POST /api/evaluate/pair` | `{experiment_id}` | `EvaluationResult` (đường dẫn là URL media) | TV2 |
 | `GET /api/experiments?video_id=&rate_control=` | – | `list[ExperimentResult]` | TV3 |
 | `POST /api/experiments/import` | `ImportRequest` | `ExperimentResult` | TV3 |
 | `GET /api/export-csv` | – | file CSV | TV3 |
@@ -32,6 +34,17 @@ Mã lỗi: `400` đường dẫn không hợp lệ, `404` không tìm thấy vid
 - Dung lượng: byte. Thời gian: giây. Bitrate: kbit/s (1 kbit = 1000 bit).
 - Đường dẫn trong object: tương đối so với gốc project, ví dụ `data/encoded/exp-001.mpg`.
 - Video tải lên lưu thành `data/raw/<video_id>.<đuôi>`; đuôi hợp lệ: `.mp4 .avi .mov .mkv .y4m`.
+
+## Video tham chiếu và cách đo
+
+- Video tham chiếu: `data/reference/<experiment_id>.y4m` (yuv420p). fps được đổi về mức MPEG-1
+  hỗ trợ gần nhất (23,976 · 24 · 25 · 29,97 · 30 · 50 · 59,94 · 60) **trước khi mã hóa**.
+- File MPEG-1: `data/encoded/<experiment_id>.mpg` (luồng video thô).
+- PSNR, SSIM: đo trên kênh Y, mọi khung, trên MPEG-1 đã giải mã. PSNR tính từ MSE trung bình
+  toàn video, tối đa 100 dB (hai video giống hệt). SSIM là trung bình các khung.
+- Hai video khác độ phân giải hoặc số khung thì báo lỗi `400`.
+- Preview: `data/preview/<experiment_id>.mp4` và `<experiment_id>_reference.mp4`.
+- Cặp chọn thủ công không có `EncodingResult`, nên kết quả không chuyển sang module phân tích.
 
 ## Đề xuất cần cả nhóm thống nhất
 
