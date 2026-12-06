@@ -1,4 +1,4 @@
-# Hợp đồng API và hàm công khai
+﻿# Hợp đồng API và hàm công khai
 
 Định nghĩa chính thức nằm ở [`backend/models.py`](../backend/models.py).
 
@@ -21,11 +21,12 @@
 | `GET /api/evaluate/pairs` | – | danh sách `{experiment_id, reference_path, encoded_path}` | TV2 |
 | `POST /api/evaluate/pair` | `{experiment_id}` | `EvaluationResult` (đường dẫn là URL media) | TV2 |
 | `GET /api/experiments?video_id=&rate_control=` | – | `list[ExperimentResult]` | TV3 |
+| `GET /api/experiments/analysis?video_id=&rate_control=` | – | nhóm cùng điều kiện kèm cấu hình cân bằng (PSNR ≥ 30 dB, tỷ số nén cao nhất) | TV3 |
 | `POST /api/experiments/import` | `ImportRequest` | `ExperimentResult` | TV3 |
 | `GET /api/export-csv` | – | file CSV | TV3 |
 | `POST /api/experiments/run` | `RunRequest` | `list[ExperimentResult]` | Chung |
 
-Mã lỗi: `400` đường dẫn không hợp lệ, `404` không tìm thấy video, `422` dữ liệu sai hợp đồng,
+Mã lỗi: `409` experiment_id đã tồn tại khi nhập, `400` đường dẫn không hợp lệ, `404` không tìm thấy video, `422` dữ liệu sai hợp đồng,
 `501` chức năng chưa sẵn sàng (`{"status": "not_ready", "detail": "..."}`).
 
 ## Kiểu dữ liệu và đơn vị
@@ -60,3 +61,4 @@ Những điểm sau không có (hoặc chưa rõ) trong kế hoạch, khung code
 7. Định dạng video tham chiếu (khung code ví dụ dùng `.y4m`) và định dạng file MPEG-1
    (`.mpg` hay `.m1v`).
 8. Cách `/api/evaluate` nhận cặp video nhập thủ công.
+

@@ -1,11 +1,20 @@
 /* TV3 */
 #section-analysis table { display: block; overflow-x: auto; }
-#section-analysis .chart-placeholder {
-  padding: 3rem;
-  margin-bottom: .75rem;
-  border: 1px dashed var(--border);
-  border-radius: 8px;
-  color: var(--muted);
-  text-align: center;
-}
 #section-analysis textarea { display: block; width: 100%; margin: .5rem 0; font-family: monospace; }
+#section-analysis .chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: .75rem;
+  margin-bottom: .75rem;
+}
+#section-analysis .chart-card { border: 1px solid var(--border); border-radius: 8px; padding: .5rem; }
+#section-analysis .chart-card h4 { margin: .1rem 0 .25rem; font-size: .95rem; }
+#section-analysis .chart-card svg { width: 100%; height: auto; display: block; }
+#section-analysis .chart-empty { padding: 2rem; color: var(--muted); text-align: center; }
+#section-analysis .axis { stroke: var(--muted); stroke-width: 1; }
+#section-analysis .grid { stroke: var(--border); stroke-width: 1; }
+#section-analysis .tick { fill: var(--muted); font-size: 11px; }
+#section-analysis .line { fill: none; stroke: var(--accent); stroke-width: 2; }
+#section-analysis .dot { fill: var(--accent); }
+#section-analysis .dot.balanced { fill: #1a7f37; stroke: #1a7f37; stroke-width: 3; fill-opacity: .35; }
+#section-analysis tr.balanced td { background: #dafbe1; }
