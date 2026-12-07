@@ -133,6 +133,11 @@ export function init(root, app) {
       : "Không có cấu hình nào đạt PSNR ≥ 30 dB trong nhóm này.";
 
     const xAxis = X_AXES[xAxisSelect.value];
+    const xValues = new Set(group.experiments.map(xAxis.value));
+    if (xValues.size < 2) {
+      balancedNote.textContent += ` Lưu ý: mọi thực nghiệm trong nhóm có cùng "${xAxis.label(group)}" ` +
+        "nên 3 biểu đồ đầu không thể hiện xu hướng; hãy đổi trục X hoặc chạy kịch bản quét tham số này.";
+    }
     for (const chart of CHARTS) {
       const xDef = chart.x ?? xAxis;
       const points = group.experiments.map((item) => ({
@@ -164,7 +169,7 @@ export function init(root, app) {
     );
     try {
       app.showStatus(status, "Đang tải dữ liệu…");
-      groups = await app.request(`/api/experiments/analysis?${query}`);
+      groups = await app.request(`/api/experiments/analysis?${query}`, { cache: "no-store" });
       render();
       const total = groups.reduce((sum, group) => sum + group.experiments.length, 0);
       app.showStatus(status, `${total} thực nghiệm, ${groups.length} nhóm so sánh.`);
@@ -209,5 +214,70 @@ export function init(root, app) {
 
   // Làm mới khi người dùng chạy thêm thực nghiệm ở phần khác.
   app.on("experiments:done", loadExperiments);
+
+  // Chạy riêng "Mã hóa" rồi "Đánh giá": lưu tạm EncodingResult vào bộ nhớ + localStorage
+  // để ghép cùng experiment_id ngay cả khi tải lại trang (F5), rồi nhập vào lịch sử.
+  const STORAGE_KEY = "ttdpt.encodings";
+  const loadSavedEncodings = () => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      return raw && typeof raw === "object" ? new Map(Object.entries(raw)) : new Map();
+    } catch {
+      return new Map();
+    }
+  };
+  const persistEncodings = (map) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(map)));
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn hoặc hết dung lượng localStorage.
+    }
+  };
+
+  const encodings = loadSavedEncodings();
+  app.on("encoding:done", (result) => {
+    encodings.set(result.experiment_id, result);
+    persistEncodings(encodings);
+  });
+  app.on("evaluation:done", async (evaluation) => {
+    const encoding = encodings.get(evaluation.experiment_id);
+    if (!encoding) {
+      const alreadySaved = groups.some((group) =>
+        group.experiments.some((item) => item.experiment_id === evaluation.experiment_id),
+      );
+      if (alreadySaved) {
+        await loadExperiments();
+        return;
+      }
+      app.showStatus(
+        status,
+        `Đã đánh giá '${evaluation.experiment_id}', nhưng thiếu thông tin mã hóa (EncodingResult) để tự lưu vào phân tích. Hãy mã hóa lại ở Phần 1 hoặc nhập thủ công ở Phần 3.`,
+        "warning",
+      );
+      return;
+    }
+    const toInternal = (url) => decodeURIComponent(url.replace(/^\/media\//, "data/"));
+    try {
+      await app.postJson("/api/experiments/import", {
+        encoding,
+        evaluation: {
+          ...evaluation,
+          preview_path: toInternal(evaluation.preview_path),
+          reference_preview_path: toInternal(evaluation.reference_preview_path),
+        },
+      });
+      encodings.delete(evaluation.experiment_id);
+      persistEncodings(encodings);
+      await loadExperiments();
+    } catch (error) {
+      if (error.status === 409) {
+        encodings.delete(evaluation.experiment_id);
+        persistEncodings(encodings);
+        await loadExperiments();
+      } else {
+        app.showError(status, error);
+      }
+    }
+  });
   loadExperiments();
 }
