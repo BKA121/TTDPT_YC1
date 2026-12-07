@@ -122,3 +122,52 @@ class ImportRequest(StrictModel):
     def check_experiment_id(self) -> "ImportRequest":
         _check_same_experiment(self.encoding, self.evaluation)
         return self
+
+# Yêu cầu 2: Schema cho module Streaming MPEG-1 qua UDP/IP ---
+
+class AvailableVideoItem(StrictModel):
+    source_type: Literal["raw", "encoded"]
+    filename: str
+    relative_path: str
+    size_bytes: int = Field(ge=0)
+
+class StreamSourcesResponse(StrictModel):
+    raw_videos: list[AvailableVideoItem]
+    encoded_videos: list[AvailableVideoItem]
+
+class StreamStartRequest(StrictModel):
+    source_type: Literal["raw", "encoded", "live"] = "raw"
+    filename: str | None = None
+    live_input: str | None = None
+    target_ip: str = Field(default="127.0.0.1", min_length=1)
+    target_port: int = Field(default=1234, ge=1024, le=65535)
+    pkt_size: int = Field(default=1316, ge=188, le=65507)
+    loop: bool = True
+    params: EncodingConfig | None = None
+
+    @model_validator(mode="after")
+    def check_stream_inputs(self) -> "StreamStartRequest":
+        if self.source_type in ("raw", "encoded") and not self.filename:
+            raise ValueError("Cần chọn tên file video khi phát từ nguồn raw hoặc encoded")
+        if self.source_type == "live" and not self.live_input:
+            raise ValueError("Cần chỉ định thiết bị/luồng đầu vào (live_input) khi phát trực tiếp")
+        if self.source_type == "raw" and self.params is None:
+            self.params = EncodingConfig(
+                gop_size=12,
+                b_frames=2,
+                mbd=0,
+                rate_control="qscale",
+                qscale=8,
+            )
+        return self
+
+class StreamStatusResponse(StrictModel):
+    is_streaming: bool
+    pid: int | None = None
+    source_type: Literal["raw", "encoded", "live"] | None = None
+    source_label: str | None = None
+    target_url: str | None = None
+    vlc_connect_url: str | None = None
+    elapsed_sec: float = 0.0
+    command: list[str] = Field(default_factory=list)
+    last_error: str | None = None
