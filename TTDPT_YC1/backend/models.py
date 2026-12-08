@@ -136,6 +136,7 @@ class StreamSourcesResponse(StrictModel):
     encoded_videos: list[AvailableVideoItem]
 
 class StreamStartRequest(StrictModel):
+    protocol: Literal["udp", "rtp"] = "udp"
     source_type: Literal["raw", "encoded", "live"] = "raw"
     filename: str | None = None
     live_input: str | None = None
@@ -161,7 +162,19 @@ class StreamStartRequest(StrictModel):
             )
         return self
 
+
 class StreamStatusResponse(StrictModel):
+    is_streaming: bool
+    protocol: Literal["udp", "rtp"] | None = None
+    pid: int | None = None
+    source_type: Literal["raw", "encoded", "live"] | None = None
+    source_label: str | None = None
+    target_url: str | None = None
+    vlc_connect_url: str | None = None
+    preview_url: str | None = None
+    elapsed_sec: float = 0.0
+    command: list[str] = Field(default_factory=list)
+    last_error: str | None = None
     is_streaming: bool
     pid: int | None = None
     source_type: Literal["raw", "encoded", "live"] | None = None
