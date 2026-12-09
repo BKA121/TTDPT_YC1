@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Streaming Video MPEG-1 qua UDP/RTP</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/streaming.css" />
+</head>
+<body>
+  <header class="top-nav">
+    <div class="nav-brand">
+      <strong>Web Studio</strong> — Hệ thống Mã hóa & Truyền phát MPEG-1
+    </div>
+    <nav class="nav-links">
+      <a href="index.html" class="nav-link">Mã hóa & Đánh giá</a>
+      <a href="streaming.html" class="nav-link active">Streaming UDP/RTP</a>
+    </nav>
+  </header>
+
+  <main class="streaming-container">
+    <!-- điều kiển server  -->
+    <section class="card control-panel">
+      <div class="panel-header">
+        <h2>1. Cấu hình luồng phát (Server)</h2>
+        <span id="stream-badge" class="badge badge-idle">IDLE</span>
+      </div>
+
+      <form id="stream-form">
+        <!-- Chọn giao thức -->
+        <div class="form-row">
+          <label for="stream-protocol">Giao thức truyền tải</label>
+          <select id="stream-protocol" name="protocol">
+            <option value="udp">UDP (MPEG-TS — udp://)</option>
+            <option value="rtp">RTP/RTCP (RTP-MPEG-TS — rtp://)</option>
+          </select>
+        </div>
+
+        <!-- Chọn loại nguồn -->
+        <div class="form-row">
+          <label for="stream-source-type">Nguồn đầu vào</label>
+          <select id="stream-source-type" name="source_type">
+            <option value="encoded">Video đã nén(data/encoded/*.mpg)</option>
+            <option value="raw">Video gốc có sẵn (data/raw/*)</option>
+            <option value="live">Live Stream trực tiếp (Webcam / Màn hình)</option>
+          </select>
+        </div>
+
+        <!-- Chọn file có sẵn -->
+        <div class="form-row" id="group-file-select">
+          <div class="label-inline">
+            <label for="stream-filename">Chọn tệp video có sẵn</label>
+            <button type="button" id="btn-refresh-sources" class="btn-link">Làm mới danh sách</button>
+          </div>
+          <select id="stream-filename" name="filename"></select>
+        </div>
+
+        <!-- Nhập thiết bị Live -->
+        <div class="form-row hidden" id="group-live-input">
+          <label for="stream-live-input">Thiết bị thu hình</label>
+          <input
+            type="text"
+            id="stream-live-input"
+            value="video=Integrated Webcam"
+            placeholder="VD: video=Integrated Webcam"
+          />
+        </div>
+
+        <!-- Địa chỉ IP & Port đích -->
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="stream-target-ip">IP Máy nhận (Client)</label>
+            <input type="text" id="stream-target-ip" value="127.0.0.1" required />
+          </div>
+          <div class="form-row">
+            <label for="stream-target-port">Cổng (UDP/RTP Port)</label>
+            <input type="number" id="stream-target-port" value="1234" min="1024" max="65535" required />
+          </div>
+        </div>
+
+        <!-- Tham số nén (hiện khi chọn raw hoặc live) -->
+        <div id="group-encode-params" class="params-box hidden">
+          <h4>Tham số mã hóa MPEG-1 thời gian thực</h4>
+          <div class="form-grid-3">
+            <div class="form-row">
+              <label for="param-gop">GOP Size</label>
+              <input type="number" id="param-gop" value="12" min="1" max="300" />
+            </div>
+            <div class="form-row">
+              <label for="param-bf">B-frames</label>
+              <input type="number" id="param-bf" value="2" min="0" max="4" />
+            </div>
+            <div class="form-row">
+              <label for="param-qscale">Qscale (1–31)</label>
+              <input type="number" id="param-qscale" value="8" min="1" max="31" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row checkbox-row" id="group-loop">
+          <label>
+            <input type="checkbox" id="stream-loop" checked />
+            Lặp vô hạn (<code>-stream_loop -1</code>) để đo đạc VLC / Wireshark
+          </label>
+        </div>
+
+        <div class="action-buttons">
+          <button type="submit" id="btn-start" class="btn-primary">Bắt đầu phát luồng</button>
+          <button type="button" id="btn-stop" class="btn-danger" disabled>Dừng phát</button>
+        </div>
+
+        <p id="stream-error" class="error-text hidden"></p>
+      </form>
+    </section>
+
+    <!-- xem trực tiếp trên web  -->
+    <section class="card monitor-panel">
+      <div class="panel-header">
+        <h2>2. Giám sát trực tiếp & Kết nối Client</h2>
+        <span id="stream-timer" class="timer-text">00:00</span>
+      </div>
+
+      <!-- Khung xem trực tiếp ngay trên Web -->
+      <div class="preview-wrapper">
+        <img id="web-preview-img" alt="Luồng xem trước" class="hidden" />
+        <div id="preview-placeholder" class="preview-placeholder">
+          Chưa có luồng phát. Bấm <strong>Bắt đầu phát luồng</strong> để xem trực tiếp tại đây.
+        </div>
+      </div>
+
+      <!-- Hộp địa chỉ mở trên VLC -->
+      <div class="vlc-box">
+        <div class="vlc-row">
+          <span>URL mở trên VLC Client:</span>
+          <code id="vlc-url-text">udp://@:1234</code>
+          <button type="button" id="btn-copy-vlc" class="btn-secondary">Copy</button>
+        </div>
+        <div class="vlc-row">
+          <span>Đích truyền mạng (Server):</span>
+          <code id="target-url-text">—</code>
+        </div>
+        <div class="vlc-row">
+          <span>Tiến trình FFmpeg PID:</span>
+          <code id="pid-text">—</code>
+        </div>
+      </div>
+
+      <!-- Lệnh FFmpeg thực thi -->
+      <div class="cmd-box">
+        <label>Câu lệnh FFmpeg đang chạy trên Server:</label>
+        <pre id="ffmpeg-cmd-text">Chưa khởi chạy</pre>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/streaming.js"></script>
+</body>
+</html>
