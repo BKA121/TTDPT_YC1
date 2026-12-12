@@ -89,7 +89,7 @@ def test_build_command_flags(isolated_stream_env: dict[str, Path]) -> None:
         target_port=12345,
         loop=True,
     )
-    cmd_enc, _ = mgr_mod.build_ffmpeg_stream_command(req_enc)
+    cmd_enc, *_ = mgr_mod.build_ffmpeg_stream_command(req_enc)
     assert "-re" in cmd_enc
     assert "-stream_loop" in cmd_enc
     assert "copy" in cmd_enc
@@ -104,7 +104,7 @@ def test_build_command_flags(isolated_stream_env: dict[str, Path]) -> None:
         loop=False,
         params=EncodingConfig(gop_size=12, b_frames=2, mbd=1, rate_control="bitrate", bitrate_kbps=600),
     )
-    cmd_raw, _ = mgr_mod.build_ffmpeg_stream_command(req_raw)
+    cmd_raw, *_ = mgr_mod.build_ffmpeg_stream_command(req_raw)
     assert "mpeg1video" in cmd_raw
     assert "600k" in cmd_raw
     assert "-stream_loop" not in cmd_raw

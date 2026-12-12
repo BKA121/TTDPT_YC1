@@ -2,7 +2,7 @@
 (function () {
   const MENU = [
     {
-      title: "Mã hóa và đánh giá", page: "index.html", side: "left",
+      title: "Mã hóa và đánh giá", page: "index.html",
       items: [
         ["1. Mã hóa MPEG-1", "#section-encoding"],
         ["2. Đánh giá", "#section-evaluation"],
@@ -10,7 +10,7 @@
       ],
     },
     {
-      title: "Streaming", page: "streaming.html", side: "right",
+      title: "Streaming", page: "streaming.html",
       items: [
         ["1. Cấu hình luồng phát", "#section-stream-config"],
         ["2. Giám sát & Client", "#section-stream-monitor"],
@@ -26,22 +26,23 @@
       .map(([label, hash]) => `<li><a href="${g.page}${hash}" data-hash="${hash}">${label}</a></li>`)
       .join("");
     return `<div class="nav-group${active ? " active" : ""}">
-      <button type="button" class="nav-parent" aria-haspopup="true">${g.title}</button>
+      <a class="nav-parent" href="${g.page}" aria-haspopup="true">${g.title}</a>
       <ul class="nav-menu">${links}</ul>
     </div>`;
   }
 
-  const left = MENU.filter((g) => g.side === "left").map(group).join("");
-  const right = MENU.filter((g) => g.side === "right").map(group).join("");
+  const groups = MENU.map(group).join("");
   const nav = document.getElementById("app-nav");
   nav.className = "top-nav";
-  nav.innerHTML = `<div class="nav-left"><span class="nav-brand">Web Studio</span>${left}</div>
-    <div class="nav-right">${right}</div>`;
+  nav.innerHTML = `<div class="nav-left"><span class="nav-brand">Web Studio</span>${groups}</div>`;
 
   // Chạm/bấm để mở dropdown (màn hình cảm ứng, không có hover)
   nav.querySelectorAll(".nav-parent").forEach((btn) => {
     btn.addEventListener("click", (event) => {
+      if (!window.matchMedia("(max-width: 900px), (hover: none)").matches) return; // desktop: bấm là chuyển trang
       const g = btn.parentElement;
+      if (g.classList.contains("open")) return; // bấm lần 2 -> chuyển trang
+      event.preventDefault();
       const wasOpen = g.classList.contains("open");
       nav.querySelectorAll(".nav-group.open").forEach((x) => x.classList.remove("open"));
       if (!wasOpen) g.classList.add("open");
