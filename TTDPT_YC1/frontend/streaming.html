@@ -4,23 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Streaming Video MPEG-1 qua UDP/RTP</title>
-  <link rel="stylesheet" href="css/main.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" />
+  <link rel="stylesheet" href="css/common.css" />
   <link rel="stylesheet" href="css/streaming.css" />
 </head>
 <body>
-  <header class="top-nav">
-    <div class="nav-brand">
-      <strong>Web Studio</strong> — Hệ thống Mã hóa & Truyền phát MPEG-1
-    </div>
-    <nav class="nav-links">
-      <a href="index.html" class="nav-link">Mã hóa & Đánh giá</a>
-      <a href="streaming.html" class="nav-link active">Streaming UDP/RTP</a>
-    </nav>
-  </header>
+  <header id="app-nav"></header>
+  <script src="js/nav.js"></script>
 
   <main class="streaming-container">
     <!-- điều kiển server  -->
-    <section class="card control-panel">
+    <section id="section-stream-config" class="card control-panel">
       <div class="panel-header">
         <h2>1. Cấu hình luồng phát (Server)</h2>
         <span id="stream-badge" class="badge badge-idle">IDLE</span>
@@ -114,7 +110,7 @@
     </section>
 
     <!-- xem trực tiếp trên web  -->
-    <section class="card monitor-panel">
+    <section id="section-stream-monitor" class="card monitor-panel">
       <div class="panel-header">
         <h2>2. Giám sát trực tiếp & Kết nối Client</h2>
         <span id="stream-timer" class="timer-text">00:00</span>

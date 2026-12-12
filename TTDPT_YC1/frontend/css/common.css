@@ -1,49 +1,123 @@
-/* CSS dùng chung – sửa cần thống nhất cả nhóm. */
+/* CSS dùng chung – sửa cần thống nhất cả nhóm.
+   Phong cách: tối giản, xanh dương – trắng. Giữ nguyên tên biến cũ. */
 :root {
-  --bg: #f4f5f7;
-  --panel: #fff;
-  --text: #1f2328;
-  --muted: #656d76;
-  --border: #d0d7de;
-  --accent: #0969da;
-  --error: #cf222e;
-  --warning: #9a6700;
+  --blue-50: #eff6ff;
+  --blue-100: #dbeafe;
+  --blue-500: #2563eb;
+  --blue-600: #1d4ed8;
+  --bg: #f8fafc;
+  --panel: #ffffff;
+  --text: #0f172a;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --accent: #1d4ed8;
+  --accent-hover: #2563eb;
+  --accent-soft: #eff6ff;
+  --error: #dc2626;
+  --warning: #b45309;
+  --success: #15803d;
+  --radius: 8px;
+  --nav-h: 56px;
+  --font: "Google Sans", "Google Sans Flex", system-ui, "Segoe UI", Roboto, sans-serif;
 }
 
 * { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, "Segoe UI", sans-serif;
-  line-height: 1.5;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.55;
 }
 
-.app-header { padding: 1rem 2rem; background: var(--panel); border-bottom: 1px solid var(--border); }
-.app-header h1 { margin: 0 0 .25rem; font-size: 1.4rem; }
-.app-header nav a { margin-right: 1rem; color: var(--accent); }
+main { max-width: 1200px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+section[id] { scroll-margin-top: calc(var(--nav-h) + 16px); }
 
-main { max-width: 1100px; margin: 0 auto; padding: 1rem; }
+/* ---------- Thanh điều hướng ngang (dùng chung 2 trang) ---------- */
+.top-nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: var(--nav-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 1.5rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.nav-brand { font-weight: 700; color: var(--blue-600); letter-spacing: .2px; margin-right: 1.5rem; white-space: nowrap; }
+.nav-left, .nav-right { display: flex; align-items: center; }
+.nav-left { flex: 1; }
+.nav-group { position: relative; height: var(--nav-h); display: flex; align-items: center; }
+.nav-parent {
+  display: flex; align-items: center; gap: .35rem;
+  height: 100%; padding: 0 1rem;
+  color: var(--text); text-decoration: none; font-weight: 500;
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none;
+  cursor: pointer;
+}
+.nav-parent::after { content: "▾"; font-size: .7em; color: var(--muted); }
+.nav-group:hover > .nav-parent,
+.nav-group:focus-within > .nav-parent { background: var(--accent-soft); color: var(--blue-600); }
+.nav-group.active > .nav-parent { color: var(--blue-600); border-bottom-color: var(--blue-600); }
 
-.panel {
-  margin-bottom: 1rem;
-  padding: 1.25rem;
+.nav-menu {
+  display: none;
+  position: absolute; top: 100%; left: 0; min-width: 240px;
+  padding: .4rem; margin: 0; list-style: none;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .08);
+}
+.nav-right .nav-menu { left: auto; right: 0; }
+.nav-group:hover > .nav-menu,
+.nav-group:focus-within > .nav-menu,
+.nav-group.open > .nav-menu { display: block; }
+.nav-menu a {
+  display: block; padding: .5rem .75rem; border-radius: 6px;
+  color: var(--text); text-decoration: none;
+}
+.nav-menu a:hover, .nav-menu a:focus-visible { background: var(--accent-soft); color: var(--blue-600); outline: none; }
+.nav-menu a.current { background: var(--blue-100); color: var(--blue-600); font-weight: 600; }
+
+@media (max-width: 900px) {
+  .top-nav { padding: 0 .5rem; }
+  .nav-brand { display: none; }
+  .nav-parent { padding: 0 .6rem; }
+  .nav-group:hover > .nav-menu { display: none; }
+  .nav-group.open > .nav-menu { display: block; }
+}
+
+/* ---------- Thành phần chung ---------- */
+.panel, .card {
+  margin-bottom: 1.25rem;
+  padding: 1.5rem;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
-.panel h2 { margin-top: 0; font-size: 1.15rem; }
+.panel h2 { margin-top: 0; font-size: 1.15rem; color: var(--text); }
 
-input, select, button, textarea { font: inherit; padding: .35rem .6rem; border: 1px solid var(--border); border-radius: 6px; }
-button { cursor: pointer; background: var(--bg); }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-button:disabled { cursor: not-allowed; opacity: .55; }
+input, select, button, textarea {
+  font: inherit; padding: .45rem .7rem;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text);
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--blue-100); border-color: var(--blue-500); }
+button { cursor: pointer; background: var(--panel); }
+button:hover:not(:disabled) { border-color: var(--blue-500); color: var(--blue-600); }
+button.primary, .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.primary:hover:not(:disabled), .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
+button:disabled { cursor: not-allowed; opacity: .5; }
 
 .actions { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin: .75rem 0; }
 
 table { width: 100%; margin: .75rem 0; border-collapse: collapse; }
-th, td { padding: .4rem .6rem; border-bottom: 1px solid var(--border); text-align: left; }
+th, td { padding: .5rem .7rem; border-bottom: 1px solid var(--border); text-align: left; }
+th { background: var(--bg); color: var(--muted); font-weight: 600; font-size: .85rem; }
 
 .muted { color: var(--muted); }
 .status { min-height: 1.5em; margin-bottom: 0; }
