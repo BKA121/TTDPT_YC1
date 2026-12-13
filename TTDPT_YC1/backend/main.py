@@ -15,25 +15,23 @@ from backend.encoding.api import router as encoding_router
 from backend.evaluation.api import router as evaluation_router
 from backend.models import ExperimentResult, RunRequest
 from backend.orchestrator import run_experiment
+from backend.streaming.api import router as streaming_router
 
-# Một số máy Windows khai báo sai MIME của .js, khiến trình duyệt không nạp được ES module.
 mimetypes.add_type("text/javascript", ".js")
 
 config.ensure_directories()
 
 app = FastAPI(title="TTDPT - Khảo sát mã hóa MPEG-1")
 
-
 @app.exception_handler(NotImplementedError)
 async def handle_not_ready(request: Request, exc: NotImplementedError) -> JSONResponse:
     """Chức năng còn là stub: trả 501 thay vì kết quả giả."""
     return JSONResponse(status_code=501, content={"status": "not_ready", "detail": str(exc)})
 
-
 app.include_router(encoding_router)
 app.include_router(evaluation_router)
 app.include_router(analysis_router)
-
+app.include_router(streaming_router)
 
 @app.post("/api/experiments/run", response_model=list[ExperimentResult], tags=["orchestrator"])
 def run_experiments(request: RunRequest) -> list[ExperimentResult]:
@@ -48,5 +46,5 @@ def run_experiments(request: RunRequest) -> list[ExperimentResult]:
 for name, directory in config.MEDIA_DIRS.items():
     app.mount(f"/media/{name}", StaticFiles(directory=directory), name=f"media-{name}")
 
-# Mount "/" phải đặt cuối cùng để không che các route /api và /media.
+# Mount "/" đặt cuối cùng để không che các route /api và /media.
 app.mount("/", StaticFiles(directory=config.FRONTEND_DIR, html=True), name="frontend")
