@@ -12,8 +12,8 @@
     {
       title: "Streaming", page: "streaming.html",
       items: [
-        ["1. Cấu hình luồng phát", "#section-stream-config"],
-        ["2. Giám sát & Client", "#section-stream-monitor"],
+        ["1. Phát lên server", "#section-stream-config"],
+        ["2. Xem từ server", "#section-stream-monitor"],
       ],
     },
   ];

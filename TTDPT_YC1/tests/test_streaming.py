@@ -1,140 +1,160 @@
-"""Kiểm thử tự động cho module Streaming MPEG-1 qua UDP/IP."""
+"""Kiểm thử streaming client-server: server RTSP thật trên localhost, FFmpeg phát và xem."""
 
 import subprocess
+import threading
+import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from collections.abc import Iterator
-import backend.streaming.manager as mgr_mod
+
 from backend import config
 from backend.main import app
-from backend.models import EncodingConfig, StreamStartRequest
+from backend.models import PublishRequest
+from backend.streaming.client import media
+from backend.streaming.client.session import publisher
+from backend.streaming.protocol import build_message, parse_client_ports, read_message
+from backend.streaming.server.rtsp import RtspServer
 
-client = TestClient(app)
+client = TestClient(app, client=("127.0.0.1", 50000))
+
+
+def ffmpeg(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([config.FFMPEG_BIN, "-hide_banner", *args], capture_output=True,
+                          encoding="utf-8", errors="replace", check=False, timeout=60)
+
 
 @pytest.fixture
-def isolated_stream_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Path]]:
-    """Tạo thư mục dữ liệu tạm có sẵn 1 file raw (.mp4) và 1 file encoded (.mpg)."""
-    root = tmp_path.resolve()
-    raw_dir = root / "data" / "raw"
-    enc_dir = root / "data" / "encoded"
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    enc_dir.mkdir(parents=True, exist_ok=True)
+def media_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    raw, encoded = tmp_path / "raw", tmp_path / "encoded"
+    raw.mkdir()
+    encoded.mkdir()
+    monkeypatch.setattr(config, "RAW_DIR", raw)
+    monkeypatch.setattr(config, "ENCODED_DIR", encoded)
+    # fps 15 không thuộc chuẩn MPEG-1, có kèm tiếng.
+    assert ffmpeg("-f", "lavfi", "-i", "testsrc=size=320x240:rate=15", "-f", "lavfi", "-i", "sine",
+                  "-t", "2", "-c:v", "libx264", "-c:a", "aac", str(raw / "clip.mp4")).returncode == 0
+    assert ffmpeg("-i", str(raw / "clip.mp4"), "-an", "-r", "25", "-c:v", "mpeg1video", "-bf", "2",
+                  "-f", "mpeg1video", str(encoded / "done.mpg")).returncode == 0
+    yield tmp_path
+    publisher.stop()
 
-    monkeypatch.setattr(config, "PROJECT_ROOT", root)
-    monkeypatch.setattr(config, "RAW_DIR", raw_dir)
-    monkeypatch.setattr(config, "ENCODED_DIR", enc_dir)
-    monkeypatch.setattr(mgr_mod, "RAW_DIR", raw_dir)
-    monkeypatch.setattr(mgr_mod, "ENCODED_DIR", enc_dir)
 
-    raw_file = raw_dir / "source_clip.mp4"
-    enc_file = enc_dir / "encoded_clip.mpg"
+@pytest.fixture
+def server() -> Iterator[RtspServer]:
+    instance = RtspServer(("127.0.0.1", 0))
+    threading.Thread(target=instance.serve_forever, daemon=True).start()
+    yield instance
+    publisher.stop()
+    instance.shutdown()
+    instance.shutdown_all()
 
-    subprocess.run(
-        [
-            config.FFMPEG_BIN,
-            "-y",
-            "-f",
-            "lavfi",
-            "-i",
-            "testsrc=duration=1:size=320x240:rate=25",
-            "-c:v",
-            "libx264",
-            "-pix_fmt",
-            "yuv420p",
-            str(raw_file),
-        ],
-        check=True,
-        capture_output=True,
-    )
-    subprocess.run(
-        [
-            config.FFMPEG_BIN,
-            "-y",
-            "-i",
-            str(raw_file),
-            "-c:v",
-            "mpeg1video",
-            "-q:v",
-            "8",
-            "-an",
-            "-f",
-            "mpeg1video",
-            str(enc_file),
-        ],
-        check=True,
-        capture_output=True,
-    )
 
-    yield {"raw": raw_file, "encoded": enc_file}
-    mgr_mod.stream_manager.stop()
+def wait_for(condition, timeout: float = 8.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(0.1)
+    return False
 
-def test_list_available_sources(isolated_stream_env: dict[str, Path]) -> None:
-    """Kiểm tra API liệt kê file có sẵn trong data/raw và data/encoded."""
-    resp = client.get("/api/stream/sources")
-    assert resp.status_code == 200
-    data = resp.json()
-    assert len(data["raw_videos"]) == 1
-    assert data["raw_videos"][0]["filename"] == "source_clip.mp4"
-    assert len(data["encoded_videos"]) == 1
-    assert data["encoded_videos"][0]["filename"] == "encoded_clip.mpg"
 
-def test_build_command_flags(isolated_stream_env: dict[str, Path]) -> None:
-    """Đảm bảo lệnh FFmpeg có cờ -re, -stream_loop -1, -f mpegts và pkt_size=1316."""
-    req_enc = StreamStartRequest(
-        source_type="encoded",
-        filename="encoded_clip.mpg",
-        target_ip="127.0.0.1",
-        target_port=12345,
-        loop=True,
-    )
-    cmd_enc, *_ = mgr_mod.build_ffmpeg_stream_command(req_enc)
-    assert "-re" in cmd_enc
-    assert "-stream_loop" in cmd_enc
-    assert "copy" in cmd_enc
-    assert "mpegts" in cmd_enc
-    assert "udp://127.0.0.1:12345?pkt_size=1316" in cmd_enc
+def publish(server: RtspServer, **overrides):
+    payload = {"server_port": server.server_address[1], "name": "demo", "source_type": "raw",
+               "filename": "clip.mp4", **overrides}
+    return client.post("/api/stream/publish", json=payload)
 
-    req_raw = StreamStartRequest(
-        source_type="raw",
-        filename="source_clip.mp4",
-        target_ip="127.0.0.1",
-        target_port=12345,
-        loop=False,
-        params=EncodingConfig(gop_size=12, b_frames=2, mbd=1, rate_control="bitrate", bitrate_kbps=600),
-    )
-    cmd_raw, *_ = mgr_mod.build_ffmpeg_stream_command(req_raw)
-    assert "mpeg1video" in cmd_raw
-    assert "600k" in cmd_raw
-    assert "-stream_loop" not in cmd_raw
 
-def test_stream_lifecycle_start_conflict_and_stop(isolated_stream_env: dict[str, Path]) -> None:
-    """Kiểm thử vòng đời Start -> Conflict (409) -> Status -> Stop."""
-    start_payload = {
-        "source_type": "encoded",
-        "filename": "encoded_clip.mpg",
-        "target_ip": "127.0.0.1",
-        "target_port": 14567,
-        "loop": True,
-    }
-    res1 = client.post("/api/stream/start", json=start_payload)
-    assert res1.status_code == 200
-    body1 = res1.json()
-    assert body1["is_streaming"] is True
-    assert body1["pid"] is not None
-    assert body1["vlc_connect_url"] == "udp://@:14567"
+def url_of(server: RtspServer, name: str = "demo") -> str:
+    return f"rtsp://127.0.0.1:{server.server_address[1]}/{name}"
 
-    # Không cho phép bật thêm luồng thứ 2 khi đang phát
-    res_conflict = client.post("/api/stream/start", json=start_payload)
-    assert res_conflict.status_code == 409
 
-    # Kiểm tra trạng thái đang chạy
-    res_status = client.get("/api/stream/status")
-    assert res_status.status_code == 200
-    assert res_status.json()["is_streaming"] is True
+def receive(url: str) -> subprocess.CompletedProcess:
+    return ffmpeg("-rtsp_transport", "udp", "-timeout", "5000000", "-i", url, "-t", "2", "-f", "null", "-")
 
-    # Dừng phát luồng
-    res_stop = client.post("/api/stream/stop")
-    assert res_stop.status_code == 200
-    assert res_stop.json()["is_streaming"] is False
+
+def test_local_sources_and_command(media_dirs: Path) -> None:
+    body = client.get("/api/stream/local-sources").json()
+    assert [v["filename"] for v in body["raw_videos"]] == ["clip.mp4"]
+    assert [v["filename"] for v in body["encoded_videos"]] == ["done.mpg"]
+
+    request = PublishRequest(name="demo", source_type="raw", filename="clip.mp4",
+                             params={"gop_size": 30, "b_frames": 1, "mbd": 2,
+                                     "rate_control": "bitrate", "bitrate_kbps": 600})
+    cmd = media.build_publish_command(request, "rtsp://x/demo")
+    for flag, value in (("-g", "30"), ("-bf", "1"), ("-mbd", "2"), ("-b:v", "600k"), ("-c:a", "mp2")):
+        assert cmd[cmd.index(flag) + 1] == value
+    assert "mpeg1video" in cmd and not any("mpegts" in part for part in cmd)
+
+
+def test_publish_relay_to_two_viewers(media_dirs: Path, server: RtspServer) -> None:
+    assert publish(server).status_code == 200
+    assert wait_for(lambda: server.list_sources())
+    sdp = server.sources["demo"].describe()
+    assert "RTP/AVP 32" in sdp and "RTP/AVP 14" in sdp
+
+    listed = client.get("/api/stream/remote",
+                        params={"host": "127.0.0.1", "port": server.server_address[1]}).json()
+    assert listed["sources"][0]["name"] == "demo"
+    assert len(listed["sources"][0]["tracks"]) == 2
+
+    results: list[subprocess.CompletedProcess] = []
+    threads = [threading.Thread(target=lambda: results.append(receive(url_of(server)))) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    assert wait_for(lambda: len(server.sources["demo"].viewers) == 2)
+    for thread in threads:
+        thread.join()
+    for result in results:
+        assert result.returncode == 0, result.stderr
+        assert "mpeg1video" in result.stderr and "mp2" in result.stderr
+    assert wait_for(lambda: not server.sources["demo"].viewers)
+
+    assert publish(server).status_code == 409  # client này đang phát
+    client.post("/api/stream/publish/stop")
+    assert wait_for(lambda: not server.sources)
+
+
+def test_publish_encoded_file(media_dirs: Path, server: RtspServer) -> None:
+    assert publish(server, source_type="encoded", filename="done.mpg").status_code == 200
+    assert wait_for(lambda: server.list_sources())
+    result = receive(url_of(server))
+    assert result.returncode == 0, result.stderr
+    assert "mpeg1video" in result.stderr
+
+
+def test_watch_returns_webm(media_dirs: Path, server: RtspServer) -> None:
+    assert publish(server).status_code == 200
+    assert wait_for(lambda: server.list_sources())
+    # Nguồn dừng sau vài giây thì luồng WebM cũng kết thúc.
+    threading.Timer(4.0, publisher.stop).start()
+    response = client.get("/api/stream/watch",
+                          params={"host": "127.0.0.1", "port": server.server_address[1], "name": "demo"})
+    assert response.status_code == 200
+    assert response.content[:4] == b"\x1a\x45\xdf\xa3" and len(response.content) > 10_000
+
+
+def test_errors(media_dirs: Path, server: RtspServer) -> None:
+    port = server.server_address[1]
+    assert publish(server, filename="missing.mp4").status_code == 404
+    assert publish(server, name="a/b").status_code == 422
+    assert client.get("/api/stream/watch",
+                      params={"host": "127.0.0.1", "port": port, "name": "none"}).status_code == 404
+    assert client.get("/api/stream/remote", params={"host": "127.0.0.1", "port": 1}).status_code == 502
+    assert receive(url_of(server, "none")).returncode != 0
+
+
+def test_other_machines_cannot_control_client() -> None:
+    remote = TestClient(app, client=("192.168.1.20", 50000))
+    assert remote.get("/api/stream/publish/status").status_code == 403
+
+
+def test_protocol_helpers() -> None:
+    from io import BytesIO
+
+    raw = build_message("OPTIONS * RTSP/1.0", {"CSeq": "7"}, b"abc")
+    message = read_message(BytesIO(raw))
+    assert message.headers["cseq"] == "7" and message.body == b"abc"
+    assert parse_client_ports("RTP/AVP/UDP;unicast;client_port=5000-5001") == (5000, 5001)
+    assert parse_client_ports("RTP/AVP/TCP;interleaved=0-1") is None

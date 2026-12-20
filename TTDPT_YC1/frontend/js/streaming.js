@@ -1,242 +1,216 @@
-const API_BASE = "/api/stream";
+const API = "/api/stream";
+const $ = (id) => document.getElementById(id);
 
-let cachedSources = { raw_videos: [], encoded_videos: [] };
-let pollTimer = null;
+let sources = { raw_videos: [], encoded_videos: [], cameras: [], microphones: [] };
 
-const el = {
-  form: document.getElementById("stream-form"),
-  protocol: document.getElementById("stream-protocol"),
-  sourceType: document.getElementById("stream-source-type"),
-  filename: document.getElementById("stream-filename"),
-  liveInput: document.getElementById("stream-live-input"),
-  targetIp: document.getElementById("stream-target-ip"),
-  targetPort: document.getElementById("stream-target-port"),
-  loop: document.getElementById("stream-loop"),
-  gop: document.getElementById("param-gop"),
-  bf: document.getElementById("param-bf"),
-  qscale: document.getElementById("param-qscale"),
-
-  groupFile: document.getElementById("group-file-select"),
-  groupLive: document.getElementById("group-live-input"),
-  groupParams: document.getElementById("group-encode-params"),
-  groupLoop: document.getElementById("group-loop"),
-
-  btnStart: document.getElementById("btn-start"),
-  btnStop: document.getElementById("btn-stop"),
-  btnRefresh: document.getElementById("btn-refresh-sources"),
-  btnCopyVlc: document.getElementById("btn-copy-vlc"),
-
-  badge: document.getElementById("stream-badge"),
-  timer: document.getElementById("stream-timer"),
-  previewImg: document.getElementById("web-preview-img"),
-  previewPlaceholder: document.getElementById("preview-placeholder"),
-  vlcUrl: document.getElementById("vlc-url-text"),
-  targetUrl: document.getElementById("target-url-text"),
-  pidText: document.getElementById("pid-text"),
-  cmdText: document.getElementById("ffmpeg-cmd-text"),
-  errorText: document.getElementById("stream-error"),
-};
-
-function formatSeconds(sec) {
-  const total = Math.floor(sec || 0);
-  const m = String(Math.floor(total / 60)).padStart(2, "0");
-  const s = String(total % 60).padStart(2, "0");
-  return `${m}:${s}`;
-}
-
-function showError(msg) {
-  if (!msg) {
-    el.errorText.classList.add("hidden");
-    el.errorText.textContent = "";
-    return;
+async function call(path, options) {
+  const res = await fetch(`${API}${path}`, options);
+  const data = await res.json();
+  if (!res.ok) {
+    const detail = Array.isArray(data.detail) ? data.detail.map((d) => d.msg).join("; ") : data.detail;
+    throw new Error(detail || `Lỗi ${res.status}`);
   }
-  el.errorText.textContent = msg;
-  el.errorText.classList.remove("hidden");
+  return data;
 }
 
-function renderFileOptions() {
-  const mode = el.sourceType.value;
-  const list = mode === "raw" ? cachedSources.raw_videos : cachedSources.encoded_videos;
-  el.filename.innerHTML = "";
-
-  if (!list || list.length === 0) {
-    const opt = document.createElement("option");
-    opt.value = "";
-    opt.textContent =
-      mode === "raw"
-        ? "-- Chưa có file trong data/raw --"
-        : "-- Chưa có file nén trong data/encoded --";
-    el.filename.appendChild(opt);
-    return;
-  }
-
-  list.forEach((item) => {
-    const opt = document.createElement("option");
-    opt.value = item.filename;
-    const sizeMb = (item.size_bytes / (1024 * 1024)).toFixed(2);
-    opt.textContent = `${item.filename} (${sizeMb} MB)`;
-    el.filename.appendChild(opt);
-  });
+function showError(id, message) {
+  $(id).textContent = message || "";
+  $(id).classList.toggle("hidden", !message);
 }
 
-function updateFormVisibility() {
-  const mode = el.sourceType.value;
-  if (mode === "live") {
-    el.groupFile.classList.add("hidden");
-    el.groupLoop.classList.add("hidden");
-    el.groupLive.classList.remove("hidden");
-    el.groupParams.classList.remove("hidden");
-  } else {
-    el.groupFile.classList.remove("hidden");
-    el.groupLoop.classList.remove("hidden");
-    el.groupLive.classList.add("hidden");
-    el.groupParams.classList.toggle("hidden", mode === "encoded");
-    renderFileOptions();
-  }
+function server() {
+  return { host: $("server-host").value.trim(), port: Number($("server-port").value) };
 }
 
-async function fetchSources() {
-  try {
-    const res = await fetch(`${API_BASE}/sources`);
-    if (!res.ok) throw new Error("Không tải được danh sách video");
-    cachedSources = await res.json();
-    renderFileOptions();
-  } catch (err) {
-    showError(err.message);
-  }
-}
-
-function applyStatusUI(status) {
-  const running = Boolean(status.is_streaming);
-
-  el.badge.textContent = running ? `LIVE (${(status.protocol || "udp").toUpperCase()})` : "IDLE";
-  el.badge.className = running ? "badge badge-live" : "badge badge-idle";
-  el.timer.textContent = formatSeconds(status.elapsed_sec);
-
-  el.btnStart.disabled = running;
-  el.btnStop.disabled = !running;
-  [el.protocol, el.sourceType, el.filename, el.liveInput, el.targetIp, el.targetPort, el.loop].forEach(
-    (input) => {
-      input.disabled = running;
-    }
+function fillSelect(select, values, emptyText) {
+  select.replaceChildren(
+    ...(values.length ? values.map((v) => new Option(v, v)) : [new Option(emptyText, "")])
   );
-
-  const defaultProto = el.protocol.value;
-  const defaultPort = el.targetPort.value || "1234";
-  el.vlcUrl.textContent = running ? status.vlc_connect_url : `${defaultProto}://@:${defaultPort}`;
-  el.targetUrl.textContent = running ? status.target_url : "—";
-  el.pidText.textContent = running ? String(status.pid) : "—";
-  el.cmdText.textContent =
-    running && status.command?.length ? status.command.join(" ") : "Chưa khởi chạy";
-
-  if (running) {
-    el.previewPlaceholder.classList.add("hidden");
-    el.previewImg.classList.remove("hidden");
-    if (!el.previewImg.dataset.streaming) {
-      el.previewImg.src = `/api/stream/preview?t=${Date.now()}`;
-      el.previewImg.dataset.streaming = "1";
-    }
-  } else {
-    el.previewImg.classList.add("hidden");
-    el.previewImg.removeAttribute("src");
-    delete el.previewImg.dataset.streaming;
-    el.previewPlaceholder.classList.remove("hidden");
-  }
-
-  if (status.last_error) {
-    showError(status.last_error);
-  }
 }
 
-async function pollStatus() {
+// ---------- Phát ----------
+
+function updateForm() {
+  const type = $("source-type").value;
+  const live = type === "live";
+  $("group-live").classList.toggle("hidden", !live);
+  $("group-file").classList.toggle("hidden", live);
+  $("group-loop").classList.toggle("hidden", live);
+  $("group-params").classList.toggle("hidden", type === "encoded");
+  const byBitrate = $("param-mode").value === "bitrate";
+  $("group-bitrate").classList.toggle("hidden", !byBitrate);
+  $("group-qscale").classList.toggle("hidden", byBitrate);
+  const files = type === "encoded" ? sources.encoded_videos : sources.raw_videos;
+  fillSelect($("source-file"), files.map((f) => f.filename), "-- Chưa có tệp --");
+}
+
+async function loadSources() {
   try {
-    const res = await fetch(`${API_BASE}/status`);
-    if (res.ok) {
-      const data = await res.json();
-      applyStatusUI(data);
-    }
-  } catch {
-    // Bỏ qua lỗi mạng tạm thời khi polling
+    sources = await call("/local-sources");
+    fillSelect($("camera"), sources.cameras, "-- Không thấy webcam --");
+    fillSelect($("microphone"), [...sources.microphones], "-- Không dùng micro --");
+    updateForm();
+  } catch (err) {
+    showError("publish-error", err.message);
   }
 }
 
-el.form.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  showError("");
-
-  const mode = el.sourceType.value;
-  const payload = {
-    protocol: el.protocol.value,
-    source_type: mode,
-    target_ip: el.targetIp.value.trim(),
-    target_port: Number(el.targetPort.value),
-    loop: el.loop.checked,
+function params() {
+  const mode = $("param-mode").value;
+  const value = {
+    gop_size: Number($("param-gop").value),
+    b_frames: Number($("param-bf").value),
+    mbd: Number($("param-mbd").value),
+    rate_control: mode,
   };
+  if (mode === "qscale") value.qscale = Number($("param-qscale").value);
+  else value.bitrate_kbps = Number($("param-bitrate").value);
+  return value;
+}
 
-  if (mode === "live") {
-    payload.live_input = el.liveInput.value.trim();
+function showPublishStatus(status) {
+  const on = status.is_publishing;
+  $("publish-badge").textContent = on ? "ĐANG PHÁT" : "ĐANG TẮT";
+  $("publish-badge").className = on ? "badge badge-live" : "badge badge-idle";
+  $("publish-fields").disabled = on;
+  $("btn-publish").disabled = on;
+  $("btn-unpublish").disabled = !on;
+  $("publish-info").textContent = on ? `${status.url} · ${Math.floor(status.elapsed_sec)} giây` : "Chưa phát";
+  $("publish-command").textContent = on ? status.command.join(" ") : "";
+  $("publish-command").classList.toggle("hidden", !on);
+  if (status.last_error) showError("publish-error", status.last_error);
+}
+
+$("publish-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  showError("publish-error", "");
+  const type = $("source-type").value;
+  const { host, port } = server();
+  const body = {
+    server_host: host,
+    server_port: port,
+    name: $("stream-name").value.trim(),
+    source_type: type,
+    loop: $("loop").checked,
+    params: params(),
+  };
+  if (type === "live") {
+    body.camera = $("camera").value || null;
+    body.microphone = $("microphone").value || null;
   } else {
-    if (!el.filename.value) {
-      showError("Vui lòng chọn một tệp video có sẵn trước khi phát.");
-      return;
-    }
-    payload.filename = el.filename.value;
+    body.filename = $("source-file").value || null;
   }
-
-  if (mode === "raw" || mode === "live") {
-    payload.params = {
-      gop_size: Number(el.gop.value),
-      b_frames: mode === "live" ? 0 : Number(el.bf.value),
-      mbd: 0,
-      rate_control: "qscale",
-      qscale: Number(el.qscale.value),
-    };
-  }
-
+  $("btn-publish").disabled = true;
   try {
-    const res = await fetch(`${API_BASE}/start`, {
+    showPublishStatus(await call("/publish", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.detail || "Không thể bắt đầu phát luồng");
-    }
-    applyStatusUI(data);
+      body: JSON.stringify(body),
+    }));
   } catch (err) {
-    showError(err.message);
+    $("btn-publish").disabled = false;
+    showError("publish-error", err.message);
   }
 });
 
-el.btnStop.addEventListener("click", async () => {
-  showError("");
+$("btn-unpublish").addEventListener("click", async () => {
+  showError("publish-error", "");
   try {
-    const res = await fetch(`${API_BASE}/stop`, { method: "POST" });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Lỗi khi dừng luồng");
-    applyStatusUI(data);
+    showPublishStatus(await call("/publish/stop", { method: "POST" }));
   } catch (err) {
-    showError(err.message);
+    showError("publish-error", err.message);
   }
 });
 
-el.btnCopyVlc.addEventListener("click", () => {
-  navigator.clipboard.writeText(el.vlcUrl.textContent);
-  el.btnCopyVlc.textContent = "Đã copy!";
-  setTimeout(() => {
-    el.btnCopyVlc.textContent = "Copy";
-  }, 1200);
+// ---------- Xem ----------
+
+function cell(text) {
+  const td = document.createElement("td");
+  td.textContent = text;
+  return td;
+}
+
+function messageRow(text) {
+  const tr = document.createElement("tr");
+  const td = cell(text);
+  td.colSpan = 4;
+  td.className = "muted";
+  tr.append(td);
+  return tr;
+}
+
+async function listRemote() {
+  showError("watch-error", "");
+  const { host, port } = server();
+  try {
+    const data = await call(`/remote?host=${encodeURIComponent(host)}&port=${port}`);
+    const rows = data.sources.map((source) => {
+      const tr = document.createElement("tr");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn-secondary";
+      button.textContent = "Xem";
+      button.addEventListener("click", () => watch(source.name));
+      const action = document.createElement("td");
+      action.append(button);
+      tr.title = source.tracks.join(" + ");
+      tr.append(cell(source.name), cell(source.publisher_ip), cell(source.viewers), action);
+      return tr;
+    });
+    $("remote-list").replaceChildren(...(rows.length ? rows : [messageRow("Server chưa có nguồn nào.")]));
+  } catch (err) {
+    $("remote-list").replaceChildren(messageRow("Không lấy được danh sách."));
+    showError("watch-error", err.message);
+  }
+}
+
+function watch(name) {
+  showError("watch-error", "");
+  const { host, port } = server();
+  const player = $("player");
+  player.src = `${API}/watch?host=${encodeURIComponent(host)}&port=${port}&name=${encodeURIComponent(name)}&t=${Date.now()}`;
+  player.play().catch(() => {});
+  $("watch-info").textContent = `Đang xem: ${name} (chờ vài giây)`;
+  $("btn-unwatch").disabled = false;
+}
+
+function resetPlayer(message) {
+  const player = $("player");
+  player.removeAttribute("src");
+  player.load();
+  $("watch-info").textContent = message;
+  $("btn-unwatch").disabled = true;
+}
+
+$("player").addEventListener("playing", () => {
+  $("watch-info").textContent = $("watch-info").textContent.replace(" (chờ vài giây)", "");
+});
+$("player").addEventListener("ended",() => resetPlayer("Nguồn đã kết thúc"));
+$("player").addEventListener("error", async () => {
+  if (!$("player").getAttribute("src")) return;
+  resetPlayer("Chưa xem nguồn nào");
+  const status = await call("/watch/status").catch(() => null);
+  showError("watch-error", status?.last_error || "Không phát được nguồn này.");
 });
 
-el.sourceType.addEventListener("change", updateFormVisibility);
-el.protocol.addEventListener("change", () => {
-  el.vlcUrl.textContent = `${el.protocol.value}://@:${el.targetPort.value || 1234}`;
+$("btn-unwatch").addEventListener("click", async () => {
+  resetPlayer("Chưa xem nguồn nào");
+  await call("/watch/stop", { method: "POST" }).catch((err) => showError("watch-error", err.message));
 });
-el.btnRefresh.addEventListener("click", fetchSources);
 
-// Khởi tạo trang
-updateFormVisibility();
-fetchSources();
-pollStatus();
-pollTimer = setInterval(pollStatus, 1000);
+// ---------- Khởi tạo ----------
+
+$("source-type").addEventListener("change", () => {
+  $("stream-name").value = $("source-type").value === "live" ? "webcam" : "video";
+  updateForm();
+});
+$("param-mode").addEventListener("change", updateForm);
+$("btn-reload").addEventListener("click", loadSources);
+$("btn-list").addEventListener("click", listRemote);
+
+updateForm();
+loadSources();
+setInterval(async () => {
+  const status = await call("/publish/status").catch(() => null);
+  if (status) showPublishStatus(status);
+}, 1000);

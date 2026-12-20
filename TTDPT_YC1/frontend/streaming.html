@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Streaming Video MPEG-1 qua UDP/RTP</title>
+  <title>Streaming Video MPEG-1 client-server</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%231d4ed8%27/%3E%3Cpath d=%27M11 9l12 7-12 7z%27 fill=%27white%27/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,137 +16,136 @@
   <script src="js/nav.js"></script>
 
   <main class="streaming-container">
-    <!-- điều kiển server  -->
-    <section id="section-stream-config" class="card control-panel">
-      <div class="panel-header">
-        <h2>1. Cấu hình luồng phát (Server)</h2>
-        <span id="stream-badge" class="badge badge-idle">IDLE</span>
+    <section class="card server-bar">
+      <div class="form-row">
+        <label for="server-host">IP của server</label>
+        <input type="text" id="server-host" value="127.0.0.1" />
       </div>
-
-      <form id="stream-form">
-        <!-- Chọn giao thức -->
-        <div class="form-row">
-          <label for="stream-protocol">Giao thức truyền tải</label>
-          <select id="stream-protocol" name="protocol">
-            <option value="udp">UDP (MPEG-TS — udp://)</option>
-            <option value="rtp">RTP/RTCP (RTP-MPEG-TS — rtp://)</option>
-          </select>
-        </div>
-
-        <!-- Chọn loại nguồn -->
-        <div class="form-row">
-          <label for="stream-source-type">Nguồn đầu vào</label>
-          <select id="stream-source-type" name="source_type">
-            <option value="encoded">Video đã nén(data/encoded/*.mpg)</option>
-            <option value="raw">Video gốc có sẵn (data/raw/*)</option>
-            <option value="live">Live Stream trực tiếp (Webcam / Màn hình)</option>
-          </select>
-        </div>
-
-        <!-- Chọn file có sẵn -->
-        <div class="form-row" id="group-file-select">
-          <div class="label-inline">
-            <label for="stream-filename">Chọn tệp video có sẵn</label>
-            <button type="button" id="btn-refresh-sources" class="btn-link">Làm mới danh sách</button>
-          </div>
-          <select id="stream-filename" name="filename"></select>
-        </div>
-
-        <!-- Nhập thiết bị Live -->
-        <div class="form-row hidden" id="group-live-input">
-          <label for="stream-live-input">Thiết bị thu hình</label>
-          <input
-            type="text"
-            id="stream-live-input"
-            value="video=Integrated Webcam"
-            placeholder="VD: video=Integrated Webcam"
-          />
-        </div>
-
-        <!-- Địa chỉ IP & Port đích -->
-        <div class="form-grid-2">
-          <div class="form-row">
-            <label for="stream-target-ip">IP Máy nhận (Client)</label>
-            <input type="text" id="stream-target-ip" value="127.0.0.1" required />
-          </div>
-          <div class="form-row">
-            <label for="stream-target-port">Cổng (UDP/RTP Port)</label>
-            <input type="number" id="stream-target-port" value="1234" min="1024" max="65535" required />
-          </div>
-        </div>
-
-        <!-- Tham số nén (hiện khi chọn raw hoặc live) -->
-        <div id="group-encode-params" class="params-box hidden">
-          <h4>Tham số mã hóa MPEG-1 thời gian thực</h4>
-          <div class="form-grid-3">
-            <div class="form-row">
-              <label for="param-gop">GOP Size</label>
-              <input type="number" id="param-gop" value="12" min="1" max="300" />
-            </div>
-            <div class="form-row">
-              <label for="param-bf">B-frames</label>
-              <input type="number" id="param-bf" value="2" min="0" max="4" />
-            </div>
-            <div class="form-row">
-              <label for="param-qscale">Qscale (1–31)</label>
-              <input type="number" id="param-qscale" value="8" min="1" max="31" />
-            </div>
-          </div>
-        </div>
-
-        <div class="form-row checkbox-row" id="group-loop">
-          <label>
-            <input type="checkbox" id="stream-loop" checked />
-            Lặp vô hạn (<code>-stream_loop -1</code>) để đo đạc VLC / Wireshark
-          </label>
-        </div>
-
-        <div class="action-buttons">
-          <button type="submit" id="btn-start" class="btn-primary">Bắt đầu phát luồng</button>
-          <button type="button" id="btn-stop" class="btn-danger" disabled>Dừng phát</button>
-        </div>
-
-        <p id="stream-error" class="error-text hidden"></p>
-      </form>
+      <div class="form-row">
+        <label for="server-port">Cổng RTSP</label>
+        <input type="number" id="server-port" value="8554" min="1" max="65535" />
+      </div>
+      <p class="muted">Chạy server: <code>python -m backend.streaming.server</code></p>
     </section>
 
-    <!-- xem trực tiếp trên web  -->
-    <section id="section-stream-monitor" class="card monitor-panel">
+    <section id="section-stream-config" class="card">
       <div class="panel-header">
-        <h2>2. Giám sát trực tiếp & Kết nối Client</h2>
-        <span id="stream-timer" class="timer-text">00:00</span>
+        <h2>1. Phát lên server (Client A)</h2>
+        <span id="publish-badge" class="badge badge-idle">ĐANG TẮT</span>
       </div>
 
-      <!-- Khung xem trực tiếp ngay trên Web -->
-      <div class="preview-wrapper">
-        <img id="web-preview-img" alt="Luồng xem trước" class="hidden" />
-        <div id="preview-placeholder" class="preview-placeholder">
-          Chưa có luồng phát. Bấm <strong>Bắt đầu phát luồng</strong> để xem trực tiếp tại đây.
-        </div>
-      </div>
+      <form id="publish-form">
+        <fieldset id="publish-fields">
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label for="source-type">Nguồn</label>
+              <select id="source-type">
+                <option value="raw">Video gốc (data/raw)</option>
+                <option value="live">Webcam và micro</option>
+                <option value="encoded">Video đã nén (không có tiếng)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="stream-name">Tên nguồn trên server</label>
+              <input type="text" id="stream-name" value="video" pattern="[A-Za-z0-9_\-]{1,64}" required />
+            </div>
+          </div>
 
-      <!-- Hộp địa chỉ mở trên VLC -->
-      <div class="vlc-box">
-        <div class="vlc-row">
-          <span>URL mở trên VLC Client:</span>
-          <code id="vlc-url-text">udp://@:1234</code>
-          <button type="button" id="btn-copy-vlc" class="btn-secondary">Copy</button>
-        </div>
-        <div class="vlc-row">
-          <span>Đích truyền mạng (Server):</span>
-          <code id="target-url-text">—</code>
-        </div>
-        <div class="vlc-row">
-          <span>Tiến trình FFmpeg PID:</span>
-          <code id="pid-text">—</code>
-        </div>
-      </div>
+          <div class="form-row" id="group-file">
+            <div class="label-inline">
+              <label for="source-file">Tệp video</label>
+              <button type="button" id="btn-reload" class="btn-link">Làm mới</button>
+            </div>
+            <select id="source-file"></select>
+          </div>
 
-      <!-- Lệnh FFmpeg thực thi -->
+          <div class="form-grid-2 hidden" id="group-live">
+            <div class="form-row">
+              <label for="camera">Webcam</label>
+              <select id="camera"></select>
+            </div>
+            <div class="form-row">
+              <label for="microphone">Micro</label>
+              <select id="microphone"></select>
+            </div>
+          </div>
+
+          <div id="group-params" class="params-box">
+            <h4>Tham số nén MPEG-1</h4>
+            <div class="form-grid-3">
+              <div class="form-row">
+                <label for="param-gop">GOP</label>
+                <input type="number" id="param-gop" value="12" min="1" max="600" required />
+              </div>
+              <div class="form-row">
+                <label for="param-bf">B-frame</label>
+                <input type="number" id="param-bf" value="2" min="0" max="16" required />
+              </div>
+              <div class="form-row">
+                <label for="param-mbd">MB decision</label>
+                <select id="param-mbd">
+                  <option value="0">0 - simple</option>
+                  <option value="1">1 - bits</option>
+                  <option value="2">2 - rd</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label for="param-mode">Điều khiển</label>
+                <select id="param-mode">
+                  <option value="qscale">Qscale</option>
+                  <option value="bitrate">Bitrate</option>
+                </select>
+              </div>
+              <div class="form-row" id="group-qscale">
+                <label for="param-qscale">Qscale (1–31)</label>
+                <input type="number" id="param-qscale" value="8" min="1" max="31" />
+              </div>
+              <div class="form-row hidden" id="group-bitrate">
+                <label for="param-bitrate">Bitrate (kbit/s)</label>
+                <input type="number" id="param-bitrate" value="1500" min="1" />
+              </div>
+            </div>
+          </div>
+
+          <label class="checkbox-row" id="group-loop">
+            <input type="checkbox" id="loop" checked /> Lặp lại video
+          </label>
+        </fieldset>
+
+        <div class="action-buttons">
+          <button type="submit" id="btn-publish" class="btn-primary">Phát lên server</button>
+          <button type="button" id="btn-unpublish" class="btn-danger" disabled>Dừng phát</button>
+        </div>
+        <p id="publish-error" class="error-text hidden"></p>
+      </form>
+
       <div class="cmd-box">
-        <label>Câu lệnh FFmpeg đang chạy trên Server:</label>
-        <pre id="ffmpeg-cmd-text">Chưa khởi chạy</pre>
+        <span id="publish-info" class="muted">Chưa phát</span>
+        <pre id="publish-command" class="hidden"></pre>
       </div>
+    </section>
+
+    <section id="section-stream-monitor" class="card">
+      <div class="panel-header">
+        <h2>2. Xem từ server (Client B)</h2>
+        <button type="button" id="btn-list" class="btn-secondary">Lấy danh sách</button>
+      </div>
+
+      <table>
+        <thead><tr><th>Nguồn</th><th>Người phát</th><th>Đang xem</th><th></th></tr></thead>
+        <tbody id="remote-list">
+          <tr><td colspan="4" class="muted">Bấm "Lấy danh sách" để hỏi server.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="preview-wrapper">
+        <video id="player" controls autoplay playsinline></video>
+      </div>
+      <div class="action-buttons">
+        <span id="watch-info" class="muted">Chưa xem nguồn nào</span>
+        <button type="button" id="btn-unwatch" class="btn-danger" disabled>Dừng xem</button>
+      </div>
+      <p id="watch-error" class="error-text hidden"></p>
     </section>
   </main>
 
