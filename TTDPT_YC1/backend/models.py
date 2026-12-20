@@ -123,64 +123,72 @@ class ImportRequest(StrictModel):
         _check_same_experiment(self.encoding, self.evaluation)
         return self
 
-# Yêu cầu 2: Schema cho module Streaming MPEG-1 qua UDP/IP ---
+# --- Yêu cầu 2: streaming client-server (RTSP/RTP/RTCP) ---
+
+StreamName = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+StreamHost = Annotated[str, Field(pattern=r"^[A-Za-z0-9.-]{1,253}$")]
+
 
 class AvailableVideoItem(StrictModel):
     source_type: Literal["raw", "encoded"]
     filename: str
-    relative_path: str
     size_bytes: int = Field(ge=0)
 
-class StreamSourcesResponse(StrictModel):
+
+class LocalSourcesResponse(StrictModel):
     raw_videos: list[AvailableVideoItem]
     encoded_videos: list[AvailableVideoItem]
+    cameras: list[str]
+    microphones: list[str]
 
-class StreamStartRequest(StrictModel):
-    protocol: Literal["udp", "rtp"] = "udp"
-    source_type: Literal["raw", "encoded", "live"] = "raw"
+
+class PublishRequest(StrictModel):
+    server_host: StreamHost = "127.0.0.1"
+    server_port: int = Field(default=8554, ge=1, le=65535)
+    name: StreamName
+    source_type: Literal["raw", "encoded", "live"]
     filename: str | None = None
-    live_input: str | None = None
-    target_ip: str = Field(default="127.0.0.1", min_length=1)
-    target_port: int = Field(default=1234, ge=1024, le=65535)
-    pkt_size: int = Field(default=1316, ge=188, le=65507)
+    camera: str | None = None
+    microphone: str | None = None
     loop: bool = True
-    params: EncodingConfig | None = None
+    params: EncodingConfig = Field(
+        default_factory=lambda: EncodingConfig(
+            gop_size=12, b_frames=2, mbd=0, rate_control="qscale", qscale=8
+        )
+    )
 
     @model_validator(mode="after")
-    def check_stream_inputs(self) -> "StreamStartRequest":
-        if self.source_type in ("raw", "encoded") and not self.filename:
-            raise ValueError("Cần chọn tên file video khi phát từ nguồn raw hoặc encoded")
-        if self.source_type == "live" and not self.live_input:
-            raise ValueError("Cần chỉ định thiết bị/luồng đầu vào (live_input) khi phát trực tiếp")
-        if self.source_type == "raw" and self.params is None:
-            self.params = EncodingConfig(
-                gop_size=12,
-                b_frames=2,
-                mbd=0,
-                rate_control="qscale",
-                qscale=8,
-            )
+    def check_source(self) -> "PublishRequest":
+        if self.source_type == "live" and not self.camera:
+            raise ValueError("Cần chọn webcam khi phát trực tiếp.")
+        if self.source_type != "live" and not self.filename:
+            raise ValueError("Cần chọn tệp video.")
         return self
 
 
-class StreamStatusResponse(StrictModel):
-    is_streaming: bool
-    protocol: Literal["udp", "rtp"] | None = None
-    pid: int | None = None
-    source_type: Literal["raw", "encoded", "live"] | None = None
-    source_label: str | None = None
-    target_url: str | None = None
-    vlc_connect_url: str | None = None
-    preview_url: str | None = None
+class PublishStatus(StrictModel):
+    is_publishing: bool
+    name: str | None = None
+    url: str | None = None
     elapsed_sec: float = 0.0
     command: list[str] = Field(default_factory=list)
     last_error: str | None = None
-    is_streaming: bool
-    pid: int | None = None
-    source_type: Literal["raw", "encoded", "live"] | None = None
-    source_label: str | None = None
-    target_url: str | None = None
-    vlc_connect_url: str | None = None
-    elapsed_sec: float = 0.0
-    command: list[str] = Field(default_factory=list)
+
+
+class RemoteSource(StrictModel):
+    name: str
+    publisher_ip: str
+    tracks: list[str]
+    viewers: int
+    uptime_sec: float
+    packets: int
+
+
+class RemoteSourcesResponse(StrictModel):
+    sources: list[RemoteSource]
+
+
+class WatchStatus(StrictModel):
+    is_watching: bool
+    url: str | None = None
     last_error: str | None = None

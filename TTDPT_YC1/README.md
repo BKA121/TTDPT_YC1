@@ -33,6 +33,11 @@ uvicorn backend.main:app --reload --port 8000
 - Giao diện: <http://localhost:8000>
 - Tài liệu API tự sinh: <http://localhost:8000/docs>
 
+## Streaming client-server
+
+Chạy thêm RTSP server: `python -m backend.streaming.server`, rồi mở
+<http://localhost:8000/streaming.html>. Chi tiết: [docs/streaming.md](docs/streaming.md).
+
 ## Kiểm thử
 
 ```powershell
